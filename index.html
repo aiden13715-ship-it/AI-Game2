@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QuintIQ: The AI Guessing Duel</title>
+  <style>
+    :root{
+      --pad: 14px;
+      --radius: 18px;
+      --bg1:#070a16;
+      --bg2:#0b1020;
+      --card:#0f1733;
+      --card2:#0b1020;
+      --line: rgba(255,255,255,.10);
+      --text:#e9ecff;
+      --muted: rgba(233,236,255,.78);
+      --good:#a8ffb3;
+      --bad:#ff9aa8;
+      --warn:#ffd28a;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(1200px 700px at 10% 20%, rgba(120,170,255,.18), transparent 60%),
+                  radial-gradient(900px 600px at 90% 10%, rgba(255,120,200,.12), transparent 55%),
+                  radial-gradient(900px 600px at 60% 90%, rgba(120,255,200,.10), transparent 55%),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* Animated “aurora” overlay */
+    .aurora{
+      position: fixed; inset:-40px;
+      background:
+        radial-gradient(600px 260px at 20% 30%, rgba(120,170,255,.18), transparent 60%),
+        radial-gradient(520px 240px at 70% 20%, rgba(255,120,200,.12), transparent 60%),
+        radial-gradient(560px 260px at 60% 80%, rgba(120,255,200,.10), transparent 60%);
+      filter: blur(14px);
+      opacity: .9;
+      z-index: -2;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    @keyframes drift{
+      0%{ transform: translate3d(-12px,-10px,0) scale(1); }
+      100%{ transform: translate3d(14px,12px,0) scale(1.03); }
+    }
+
+    /* Floating particle layer (CSS-only) */
+    .particles{
+      position: fixed; inset:0;
+      pointer-events:none;
+      z-index:-1;
+      opacity:.55;
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,.18) 0 1px, transparent 2px),
+        radial-gradient(circle at 65% 18%, rgba(255,255,255,.14) 0 1px, transparent 2px),
+        radial-gradient(circle at 88% 58%, rgba(255,255,255,.10) 0 1px, transparent 2px),
+        radial-gradient(circle at 35% 78%, rgba(255,255,255,.12) 0 1px, transparent 2px),
+        radial-gradient(circle at 10% 88%, rgba(255,255,255,.09) 0 1px, transparent 2px);
+      animation: twinkle 6s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle{
+      from{ transform: translateY(0px); filter: brightness(1); }
+      to{ transform: translateY(-10px); filter: brightness(1.2); }
+    }
+
+    header{
+      padding: 22px var(--pad);
+      background: rgba(15,23,51,.62);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      animation: dropIn .55s ease-out;
+    }
+    @keyframes dropIn{
+      from{ transform: translateY(-14px); opacity:0; }
+      to{ transform: translateY(0); opacity:1; }
+    }
+
+    h1{ margin:0 0 6px 0; font-size: 20px; letter-spacing:.2px; }
+    .sub{ opacity: .85; font-size: 13px; line-height: 1.3; }
+
+    main{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: var(--pad);
+      display: grid;
+      gap: 14px;
+    }
+    .grid{
+      display:grid;
+      gap:14px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 880px){
+      .grid{ grid-template-columns: 1.1fr .9fr; }
+    }
+
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .row > *{ flex:1; min-width: 150px; }
+
+    .card{
+      background: rgba(15,23,51,.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      padding: var(--pad);
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      animation: cardIn .6s ease-out both;
+      transform-origin: 50% 20%;
+    }
+    @keyframes cardIn{
+      from{ transform: translateY(14px) scale(.985); opacity:0; }
+      to{ transform: translateY(0) scale(1); opacity:1; }
+    }
+
+    label{ display:block; font-size: 12px; opacity:.9; margin-bottom:6px; }
+
+    input, select, button{
+      width:100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(7,10,22,.75);
+      color: var(--text);
+      outline: none;
+      transition: transform .12s ease, filter .18s ease, border-color .18s ease;
+    }
+    input:focus, select:focus{
+      border-color: rgba(169,194,255,.65);
+      filter: brightness(1.08);
+    }
+
+    /* Attention-grabbing button style */
+    button{
+      cursor:pointer;
+      font-weight: 750;
+      letter-spacing:.2px;
+      background: linear-gradient(135deg, rgba(80,120,255,.65), rgba(150,90,255,.55));
+      border-color: rgba(255,255,255,.18);
+      box-shadow: 0 12px 26px rgba(0,0,0,.32);
+      position: relative;
+      overflow:hidden;
+    }
+    button::after{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(220px 60px at var(--x,20%) var(--y,30%), rgba(255,255,255,.35), transparent 60%);
+      opacity:.0;
+      transition: opacity .18s ease;
+      pointer-events:none;
+    }
+    button:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+    button:hover::after{ opacity:.55; }
+    button:active{ transform: translateY(0px) scale(.99); }
+    button:disabled{ opacity:.55; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    .pills{ display:flex; gap:8px; flex-wrap: wrap; }
+    .pill{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      font-size: 12px;
+    }
+
+    .log{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      max-height: 310px;
+      overflow:auto;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.22);
+      scroll-behavior:smooth;
+    }
+    .warn{ color: var(--warn); }
+    .good{ color: var(--good); }
+    .bad { color: var(--bad); }
+    .big{ font-size: 18px; font-weight: 800; }
+
+    /* Pent badge wiggle on hover */
+    .pent{
+      width: 120px; height: 120px;
+      margin-left:auto;
+      opacity:.9;
+      filter: drop-shadow(0 8px 18px rgba(0,0,0,.35));
+      transition: transform .25s ease;
+    }
+    .pent:hover{ transform: rotate(-2deg) scale(1.03); }
+
+    .footer{
+      opacity:.8;
+      font-size: 12px;
+      padding: 0 var(--pad) 22px;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    /* “Round Start” toast */
+    .toast{
+      position: fixed;
+      left: 50%;
+      top: 74px;
+      transform: translateX(-50%);
+      z-index: 50;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(10,16,40,.75);
+      border: 1px solid rgba(255,255,255,.16);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 40px rgba(0,0,0,.35);
+      font-size: 13px;
+      opacity: 0;
+      pointer-events:none;
+    }
+    .toast.show{
+      animation: toastPop 1.25s ease-out both;
+    }
+    @keyframes toastPop{
+      0%{ opacity:0; transform: translateX(-50%) translateY(-6px) scale(.98); }
+      15%{ opacity:1; transform: translateX(-50%) translateY(0) scale(1); }
+      80%{ opacity:1; }
+      100%{ opacity:0; transform: translateX(-50%) translateY(-6px) scale(.99); }
+    }
+
+    /* Confetti canvas sits on top */
+    canvas#confetti{
+      position: fixed;
+      inset: 0;
+      pointer-events:none;
+      z-index: 60;
+    }
+
+    /* Intro overlay (first impression) */
+    .intro{
+      position: fixed; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      background: rgba(7,10,22,.62);
+      backdrop-filter: blur(10px);
+      z-index: 70;
+      padding: 18px;
+    }
+    .introCard{
+      width: min(860px, 100%);
+      border-radius: 22px;
+      padding: 18px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(15,23,51,.72);
+      box-shadow: 0 24px 60px rgba(0,0,0,.45);
+      animation: introIn .6s ease-out both;
+    }
+    @keyframes introIn{
+      from{ opacity:0; transform: translateY(16px) scale(.98); }
+      to{ opacity:1; transform: translateY(0) scale(1); }
+    }
+    .introTitle{ font-size: 22px; font-weight: 900; margin:0 0 6px 0; }
+    .introText{ margin:0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .introRow{ display:flex; gap:12px; flex-wrap:wrap; margin-top: 14px; }
+    .chip{
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora"></div>
+  <div class="particles"></div>
+  <div class="toast" id="toast"></div>
+  <canvas id="confetti"></canvas>
+
+  <!-- Intro overlay to catch attention -->
+  <div class="intro" id="intro">
+    <div class="introCard">
+      <div class="row" style="align-items:flex-start;">
+        <div style="flex:1.3; min-width: 260px;">
+          <div class="introTitle">QuintIQ ⚡ The AI Guessing Duel</div>
+          <p class="introText">
+            Best-of-5 rounds. Five lives each phase. The “AI” uses a real strategy (binary search) and adapts to your hints.
+            Ready to out-think it?
+          </p>
+          <div class="introRow">
+            <span class="chip">🎯 Browser-only</span>
+            <span class="chip">🧠 Strategy AI</span>
+            <span class="chip">🛡️ Error handling</span>
+            <span class="chip">🏆 Score + High Score</span>
+          </div>
+          <div class="introRow">
+            <button id="enterBtn" style="max-width:260px;">Enter the Arena</button>
+          </div>
+        </div>
+        <svg class="pent" viewBox="0 0 100 100" aria-hidden="true" style="flex:.7; min-width: 160px;">
+          <polygon points="50,6 92,36 76,86 24,86 8,36" fill="rgba(120,170,255,.18)" stroke="rgba(200,220,255,.5)" stroke-width="2"/>
+          <text x="50" y="62" text-anchor="middle" font-size="36" fill="rgba(233,236,255,.9)" font-family="system-ui" font-weight="900">5</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="row" style="align-items:flex-start;">
+      <div>
+        <h1>QuintIQ: The AI Guessing Duel</h1>
+        <div class="sub">Best-of-5 rounds • 5 lives • Smart “AI” strategy • Smooth animations</div>
+      </div>
+
+      <svg class="pent" viewBox="0 0 100 100" aria-hidden="true">
+        <polygon points="50,6 92,36 76,86 24,86 8,36" fill="rgba(120,170,255,.18)" stroke="rgba(200,220,255,.5)" stroke-width="2"/>
+        <text x="50" y="62" text-anchor="middle" font-size="36" fill="rgba(233,236,255,.9)" font-family="system-ui" font-weight="900">5</text>
+      </svg>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <div class="card">
+        <div class="pills" id="statusPills"></div>
+
+        <hr style="border:0;border-top:1px solid rgba(255,255,255,.10);margin:14px 0;">
+
+        <div class="row">
+          <div>
+            <label for="mode">Difficulty (affects range + scoring)</label>
+            <select id="mode">
+              <option value="easy">Easy (1–50)</option>
+              <option value="normal" selected>Normal (1–100)</option>
+              <option value="hard">Hard (1–250)</option>
+            </select>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button id="startBtn">Start / Restart Match</button>
+          </div>
+        </div>
+
+        <div style="height:10px;"></div>
+
+        <div class="card" style="background: rgba(7,10,22,.55); border-color: rgba(255,255,255,.10);">
+          <div class="big" id="phaseTitle">Press “Start / Restart Match”</div>
+          <div class="sub" id="phaseSub" style="margin-top:6px;"></div>
+
+          <div style="height:12px;"></div>
+
+          <div id="controlsAI" style="display:none;">
+            <div class="row">
+              <div>
+                <label>AI guess</label>
+                <input id="aiGuess" readonly />
+              </div>
+              <div>
+                <label>Your hint to AI</label>
+                <select id="hintSelect">
+                  <option value="">Choose…</option>
+                  <option value="low">Too low</option>
+                  <option value="high">Too high</option>
+                  <option value="correct">Correct</option>
+                </select>
+              </div>
+              <div>
+                <label>&nbsp;</label>
+                <button id="submitHintBtn">Submit Hint</button>
+              </div>
+            </div>
+            <div class="sub">Contradictory hints are caught (and cost a life).</div>
+          </div>
+
+          <div id="controlsUser" style="display:none;">
+            <div class="row">
+              <div>
+                <label for="userGuess">Your guess</label>
+                <input id="userGuess" inputmode="numeric" placeholder="Enter a number…" />
+              </div>
+              <div>
+                <label>&nbsp;</label>
+                <button id="submitGuessBtn">Submit Guess</button>
+              </div>
+            </div>
+            <div class="sub">Blank/out-of-range inputs are caught (and cost a life).</div>
+          </div>
+
+          <div style="height:12px;"></div>
+          <div class="pills">
+            <span class="pill"><strong>Theme:</strong> 5 lives + best-of-5 rounds.</span>
+            <span class="pill"><strong>AI:</strong> Uses midpoint guessing (binary search).</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="big">Game Log</div>
+        <div class="sub" style="margin-top:6px;">This also works as your “debug evidence” for documentation.</div>
+        <div style="height:12px;"></div>
+        <div class="log" id="log"></div>
+        <div style="height:12px;"></div>
+        <button id="copyLogBtn">Copy Log (for Process Notes)</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <div class="sub">Shareable link ideas: CodePen • Replit • GitHub Pages (no downloads).</div>
+  </div>
+
+<script>
+(() => {
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  const toastEl = $("toast");
+
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.remove("show");
+    // restart animation
+    void toastEl.offsetWidth;
+    toastEl.classList.add("show");
+  }
+
+  function log(msg, cls="") {
+    const line = document.createElement("div");
+    if (cls) line.className = cls;
+    const time = new Date().toLocaleTimeString();
+    line.textContent = `[${time}] ${msg}`;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function clampInt(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return null;
+    return Math.floor(n);
+  }
+
+  function rangeForMode(mode) {
+    if (mode === "easy") return { min: 1, max: 50, mult: 1 };
+    if (mode === "hard") return { min: 1, max: 250, mult: 3 };
+    return { min: 1, max: 100, mult: 2 };
+  }
+
+  function highScoreGet() {
+    const raw = localStorage.getItem("quintiq_highscore");
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+  function highScoreSet(n) {
+    localStorage.setItem("quintiq_highscore", String(n));
+  }
+
+  // Button shimmer tracking
+  document.addEventListener("pointermove", (e) => {
+    const btn = e.target.closest("button");
+    if(!btn) return;
+    const r = btn.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 100;
+    const y = ((e.clientY - r.top) / r.height) * 100;
+    btn.style.setProperty("--x", x + "%");
+    btn.style.setProperty("--y", y + "%");
+  });
+
+  // ---------- Confetti (tiny, lightweight) ----------
+  const canvas = $("confetti");
+  const ctx = canvas.getContext("2d");
+  let confetti = [];
+  function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function burstConfetti(){
+    const count = 90;
+    const cx = window.innerWidth * 0.5;
+    const cy = 120;
+    for(let i=0;i<count;i++){
+      confetti.push({
+        x: cx,
+        y: cy,
+        vx: (Math.random()*2-1)*6,
+        vy: (Math.random()*-1)*10 - 2,
+        g: 0.35 + Math.random()*0.2,
+        r: 2 + Math.random()*3,
+        a: 1,
+        spin: (Math.random()*2-1)*0.25,
+        rot: Math.random()*Math.PI*2,
+        life: 80 + Math.random()*40
+      });
+    }
+  }
+
+  function tickConfetti(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    confetti = confetti.filter(p => p.life > 0 && p.a > 0);
+    for(const p of confetti){
+      p.life -= 1;
+      p.vy += p.g;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.spin;
+      p.a = Math.max(0, p.a - 0.012);
+
+      ctx.save();
+      ctx.globalAlpha = p.a;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      // no fixed color requirement; use default strokes/fills without specifying palette heavily
+      ctx.fillRect(-p.r, -p.r, p.r*2.2, p.r*1.4);
+      ctx.restore();
+    }
+    requestAnimationFrame(tickConfetti);
+  }
+  tickConfetti();
+
+  // ---------- State ----------
+  const state = {
+    mode: "normal",
+    round: 1,
+    playerWins: 0,
+    aiWins: 0,
+    phase: "idle", // "ai_guesses" | "user_guesses" | "match_over"
+    lives: 5,
+    aiLow: 1,
+    aiHigh: 100,
+    aiCurrentGuess: null,
+    aiSecret: null,
+    streak: 0,
+    score: 0
+  };
+
+  function updateStatusPills() {
+    const hs = highScoreGet();
+    const pills = [
+      `Round: ${state.round}/5`,
+      `Phase: ${state.phase.replace("_"," ")}`,
+      `Lives: ${"♥".repeat(state.lives)}${"·".repeat(Math.max(0,5-state.lives))}`,
+      `You: ${state.playerWins}  |  AI: ${state.aiWins}`,
+      `Score: ${state.score} (Streak: ${state.streak})`,
+      `High Score: ${hs}`
+    ];
+    const holder = $("statusPills");
+    holder.innerHTML = "";
+    pills.forEach(t => {
+      const s = document.createElement("span");
+      s.className = "pill";
+      s.textContent = t;
+      holder.appendChild(s);
+    });
+  }
+
+  function setPhaseUI() {
+    $("controlsAI").style.display = (state.phase === "ai_guesses") ? "" : "none";
+    $("controlsUser").style.display = (state.phase === "user_guesses") ? "" : "none";
+
+    const r = rangeForMode(state.mode);
+    if (state.phase === "ai_guesses") {
+      $("phaseTitle").textContent = `Round ${state.round}: AI guesses your number`;
+      $("phaseSub").textContent = `Think of a number from ${r.min} to ${r.max}. Give hints: too low / too high / correct.`;
+    } else if (state.phase === "user_guesses") {
+      $("phaseTitle").textContent = `Round ${state.round}: You guess the AI’s number`;
+      $("phaseSub").textContent = `Guess a number from ${r.min} to ${r.max}. You have 5 lives.`;
+    } else if (state.phase === "match_over") {
+      $("phaseTitle").textContent = `Match Over`;
+      $("phaseSub").textContent = `Final: You ${state.playerWins} — AI ${state.aiWins}. Restart to play again.`;
+    } else {
+      $("phaseTitle").textContent = `Press “Start / Restart Match”`;
+      $("phaseSub").textContent = `You’ll play best-of-5. The AI uses strategy + the game handles errors smoothly.`;
+    }
+
+    updateStatusPills();
+  }
+
+  function resetLives(){ state.lives = 5; }
+
+  function aiMakeGuess() {
+    state.aiCurrentGuess = Math.floor((state.aiLow + state.aiHigh) / 2);
+    $("aiGuess").value = String(state.aiCurrentGuess);
+    log(`AI guesses ${state.aiCurrentGuess} (range ${state.aiLow}-${state.aiHigh}).`);
+  }
+
+  function startRoundAIguesses() {
+    const r = rangeForMode(state.mode);
+    resetLives();
+    state.phase = "ai_guesses";
+    state.aiLow = r.min;
+    state.aiHigh = r.max;
+    state.aiCurrentGuess = null;
+
+    $("hintSelect").value = "";
+    $("aiGuess").value = "";
+    log(`--- Round ${state.round}: AI guessing phase ---`, "warn");
+    log(`You choose a secret number in ${r.min}–${r.max}. Provide hints.`, "warn");
+    toast(`Round ${state.round}: AI is guessing!`);
+    setPhaseUI();
+    aiMakeGuess();
+  }
+
+  function startRoundUserGuesses() {
+    const r = rangeForMode(state.mode);
+    resetLives();
+    state.phase = "user_guesses";
+    state.aiSecret = Math.floor(Math.random() * (r.max - r.min + 1)) + r.min;
+
+    $("userGuess").value = "";
+    log(`--- Round ${state.round}: Your guessing phase ---`, "warn");
+    log(`AI has chosen a number in ${r.min}–${r.max}.`, "warn");
+    toast(`Round ${state.round}: Your turn to guess!`);
+    setPhaseUI();
+  }
+
+  function loseLife(reason) {
+    state.lives -= 1;
+    log(`Life lost: ${reason}. Lives remaining: ${state.lives}`, "bad");
+    setPhaseUI();
+    return state.lives <= 0;
+  }
+
+  function awardWin(winner) {
+    const mult = rangeForMode(state.mode).mult;
+
+    if (winner === "player") {
+      state.playerWins += 1;
+      state.streak += 1;
+      const gain = (10 + state.lives * 2) * mult + (state.streak * 2);
+      state.score += gain;
+      log(`You win this round! +${gain} points.`, "good");
+      toast(`You win Round ${state.round}!`);
+      burstConfetti();
+    } else {
+      state.aiWins += 1;
+      state.streak = 0;
+      log(`AI wins this round.`, "bad");
+      toast(`AI wins Round ${state.round}!`);
+    }
+
+    state.round += 1;
+
+    if (state.playerWins >= 3 || state.aiWins >= 3 || state.round > 5) {
+      state.phase = "match_over";
+      const hs = highScoreGet();
+      if (state.score > hs) {
+        highScoreSet(state.score);
+        log(`New High Score: ${state.score}!`, "good");
+        toast(`New High Score: ${state.score}!`);
+        burstConfetti();
+      }
+      log(`Match ended. Final score: ${state.score}.`, "warn");
+      setPhaseUI();
+      return;
+    }
+
+    // alternate: odd rounds = AI guesses, even rounds = user guesses
+    if (state.round % 2 === 1) startRoundAIguesses();
+    else startRoundUserGuesses();
+  }
+
+  // ---------- Intro ----------
+  $("enterBtn").addEventListener("click", () => {
+    $("intro").style.display = "none";
+    toast("Welcome to QuintIQ ⚡ Start a match!");
+  });
+
+  // ---------- Events ----------
+  $("startBtn").addEventListener("click", () => {
+    state.mode = $("mode").value;
+    state.round = 1;
+    state.playerWins = 0;
+    state.aiWins = 0;
+    state.streak = 0;
+    state.score = 0;
+    logEl.innerHTML = "";
+    log(`Starting new match (mode: ${state.mode}).`, "warn");
+    toast("Match started!");
+    startRoundAIguesses();
+  });
+
+  $("mode").addEventListener("change", () => {
+    state.mode = $("mode").value;
+    log(`Difficulty set to: ${state.mode}. (Applies after restart)`);
+    updateStatusPills();
+  });
+
+  $("submitHintBtn").addEventListener("click", () => {
+    if (state.phase !== "ai_guesses") return;
+
+    const hint = $("hintSelect").value;
+    if (!hint) {
+      const ended = loseLife("no hint selected");
+      if (ended) awardWin("ai"); // FIXED: if you run out of lives here, AI wins
+      return;
+    }
+
+    const g = state.aiCurrentGuess;
+    let newLow = state.aiLow;
+    let newHigh = state.aiHigh;
+
+    if (hint === "low") newLow = g + 1;
+    if (hint === "high") newHigh = g - 1;
+
+    if (hint !== "correct" && newLow > newHigh) {
+      const ended = loseLife("contradictory hint (range became impossible)");
+      $("hintSelect").value = "";
+      if (ended) awardWin("ai");
+      return;
+    }
+
+    if (hint === "correct") {
+      log(`You said "correct." AI found your number (${g}).`);
+      $("hintSelect").value = "";
+      awardWin("ai");
+      return;
+    }
+
+    state.aiLow = newLow;
+    state.aiHigh = newHigh;
+    $("hintSelect").value = "";
+    setPhaseUI();
+    aiMakeGuess();
+  });
+
+  $("submitGuessBtn").addEventListener("click", () => {
+    if (state.phase !== "user_guesses") return;
+
+    const r = rangeForMode(state.mode);
+    const val = $("userGuess").value.trim();
+    const n = clampInt(val);
+
+    if (val === "" || n === null || n < r.min || n > r.max) {
+      const ended = loseLife(`invalid input (must be integer ${r.min}-${r.max})`);
+      if (ended) awardWin("ai");
+      return;
+    }
+
+    if (n === state.aiSecret) {
+      log(`Correct! You guessed ${n}.`, "good");
+      awardWin("player");
+      return;
+    }
+
+    const ended = loseLife(`wrong guess (${n} is ${n < state.aiSecret ? "too low" : "too high"})`);
+    log(`Hint: Your guess is ${n < state.aiSecret ? "too low" : "too high"}.`);
+    if (ended) awardWin("ai");
+  });
+
+  $("copyLogBtn").addEventListener("click", async () => {
+    try {
+      const text = Array.from(logEl.children).map(d => d.textContent).join("\n");
+      await navigator.clipboard.writeText(text);
+      log("Log copied to clipboard.", "good");
+      toast("Log copied!");
+    } catch (e) {
+      log("Could not copy log (clipboard blocked). Select and copy manually.", "warn");
+      toast("Clipboard blocked — copy manually.");
+    }
+  });
+
+  // initial
+  setPhaseUI();
+  updateStatusPills();
+
+})();
+</script>
+</body>
+</html>
